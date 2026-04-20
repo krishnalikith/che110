@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AquaGuard — Water Quality Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+/* ─── TOKENS ─────────────────────────────────────────────────── */
+:root{
+  --bg:       #030c14;
+  --bg2:      #071828;
+  --surface:  rgba(8,30,52,0.72);
+  --glass:    rgba(0,200,180,0.06);
+  --border:   rgba(0,200,180,0.18);
+  --teal:     #00c8b4;
+  --lime:     #b8ff57;
+  --sky:      #38bdf8;
+  --danger:   #ff4d6d;
+  --warn:     #ffd166;
+  --safe:     #06d6a0;
+  --text:     #e0f4f2;
+  --muted:    #4a7a78;
+  --ff-head:  'Bebas Neue', sans-serif;
+  --ff-body:  'DM Sans', sans-serif;
+  --ff-mono:  'JetBrains Mono', monospace;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--ff-body);
+  overflow-x:hidden;
+}
+
+
+/* ─── CUSTOM CURSOR ──────────────────────────────────────────── */
+
+
+/* ─── CANVAS BG ─────────────────────────────────────────────── */
+#bgCanvas{position:fixed;inset:0;z-index:0;opacity:.5;pointer-events:none;}
+
+/* ─── NOISE GRAIN ───────────────────────────────────────────── */
+body::after{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+  opacity:.35;
+}
+
+/* ─── LAYOUT ─────────────────────────────────────────────────── */
+.wrapper{position:relative;z-index:2;}
+
+/* ─── NAVBAR ─────────────────────────────────────────────────── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 60px;
+  background:rgba(3,12,20,.6);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+.nav-logo{
+  font-family:var(--ff-head);font-size:28px;letter-spacing:2px;
+  color:var(--teal);display:flex;align-items:center;gap:10px;
+}
+.nav-logo span{color:var(--lime);}
+.nav-pill{
+  font-family:var(--ff-mono);font-size:11px;
+  color:var(--lime);border:1px solid rgba(184,255,87,.3);
+  padding:4px 12px;border-radius:20px;letter-spacing:.1em;
+  animation:blink 2s ease infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.5;}}
+.nav-links{display:flex;gap:28px;list-style:none;}
+.nav-links a{
+  color:var(--muted);text-decoration:none;font-size:13px;
+  letter-spacing:.05em;transition:color .2s;
+}
+.nav-links a:hover{color:var(--teal);}
+
+/* ─── HERO ───────────────────────────────────────────────────── */
+.hero{
+  min-height:100vh;display:flex;align-items:center;
+  padding:120px 60px 80px;position:relative;overflow:hidden;
+}
+.hero-inner{max-width:700px;}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--ff-mono);font-size:11px;
+  color:var(--teal);border:1px solid var(--border);
+  padding:6px 16px;border-radius:4px;margin-bottom:28px;
+  letter-spacing:.12em;text-transform:uppercase;
+}
+.hero-tag::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--lime);animation:blink 1.5s infinite;}
+h1.hero-title{
+  font-family:var(--ff-head);
+  font-size:clamp(64px,9vw,110px);
+  line-height:.95;letter-spacing:2px;
+  color:#fff;margin-bottom:8px;
+}
+h1.hero-title .teal{color:var(--teal);}
+h1.hero-title .lime{color:var(--lime);}
+.hero-sub{
+  font-size:15px;color:var(--muted);max-width:460px;
+  line-height:1.8;margin:20px 0 40px;font-weight:300;
+}
+.hero-btns{display:flex;gap:16px;flex-wrap:wrap;}
+.btn-primary{
+  background:linear-gradient(135deg,var(--teal),#009f8f);
+  color:#000;font-family:var(--ff-body);font-weight:600;
+  font-size:14px;padding:14px 32px;border:none;border-radius:6px;
+  cursor:none;letter-spacing:.05em;
+  transition:transform .2s,box-shadow .2s;
+  text-decoration:none;display:inline-block;
+}
+.btn-primary:hover{
+  transform:translateY(-3px);
+  box-shadow:0 12px 40px rgba(0,200,180,.4);
+}
+.btn-outline{
+  background:transparent;
+  color:var(--text);font-family:var(--ff-body);font-weight:500;
+  font-size:14px;padding:13px 28px;
+  border:1px solid var(--border);border-radius:6px;
+  cursor:none;letter-spacing:.05em;
+  transition:border-color .2s,color .2s;
+  text-decoration:none;display:inline-block;
+}
+.btn-outline:hover{border-color:var(--teal);color:var(--teal);}
+
+/* hero stats */
+.hero-stats{
+  display:flex;gap:40px;margin-top:60px;
+  padding-top:40px;border-top:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.stat-item{display:flex;flex-direction:column;gap:4px;}
+.stat-num{
+  font-family:var(--ff-head);font-size:36px;color:var(--lime);letter-spacing:1px;
+}
+.stat-label{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+
+/* hero visual */
+.hero-visual{
+  position:absolute;right:60px;top:50%;transform:translateY(-50%);
+  width:420px;height:420px;
+}
+.ring{
+  position:absolute;border-radius:50%;border:1px solid;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  animation:spin linear infinite;
+}
+.ring-1{width:420px;height:420px;border-color:rgba(0,200,180,.12);animation-duration:40s;}
+.ring-2{width:320px;height:320px;border-color:rgba(184,255,87,.1);animation-duration:28s;animation-direction:reverse;}
+.ring-3{width:220px;height:220px;border-color:rgba(0,200,180,.2);animation-duration:18s;}
+.ring-center{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:120px;height:120px;
+  background:radial-gradient(circle,rgba(0,200,180,.25),transparent 70%);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:52px;
+  box-shadow:0 0 60px rgba(0,200,180,.2);
+}
+.ring-dot{
+  position:absolute;width:8px;height:8px;
+  background:var(--lime);border-radius:50%;
+  top:0;left:50%;transform-origin:0 210px;
+  box-shadow:0 0 10px var(--lime);
+}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg);}}
+
+/* ─── SECTION COMMON ─────────────────────────────────────────── */
+section{padding:80px 60px;}
+.sec-head{
+  display:flex;align-items:center;gap:16px;margin-bottom:48px;
+}
+.sec-tag{
+  font-family:var(--ff-mono);font-size:10px;
+  color:var(--teal);letter-spacing:.2em;text-transform:uppercase;
+}
+.sec-line{flex:1;height:1px;background:var(--border);}
+.sec-title{
+  font-family:var(--ff-head);
+  font-size:clamp(36px,4vw,52px);
+  letter-spacing:1px;margin-bottom:8px;
+}
+.sec-title span{color:var(--teal);}
+
+/* ─── STANDARDS STRIP ────────────────────────────────────────── */
+.standards-strip{
+  background:rgba(0,200,180,.04);
+  border-top:1px solid var(--border);
+  border-bottom:1px solid var(--border);
+  padding:20px 60px;
+  display:flex;align-items:center;gap:60px;
+  overflow:hidden;
+}
+.std-item{
+  display:flex;align-items:center;gap:10px;
+  white-space:nowrap;flex-shrink:0;
+}
+.std-badge{
+  font-family:var(--ff-mono);font-size:10px;
+  background:rgba(0,200,180,.15);color:var(--teal);
+  padding:3px 8px;border-radius:3px;letter-spacing:.1em;
+}
+.std-text{font-size:12px;color:var(--muted);}
+
+/* ─── INPUT SECTION ──────────────────────────────────────────── */
+.input-section{background:var(--bg);}
+.param-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:16px;margin-bottom:36px;
+}
+.param-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;padding:22px;
+  backdrop-filter:blur(12px);
+  transition:border-color .3s,transform .2s;
+  position:relative;overflow:hidden;
+}
+.param-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,200,180,.05),transparent);
+  opacity:0;transition:opacity .3s;pointer-events:none;}
+.param-card:hover{border-color:rgba(0,200,180,.4);transform:translateY(-2px);}
+.param-card:hover::before{opacity:1;}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+.pc-name{font-size:13px;font-weight:600;color:var(--text);}
+.pc-unit{
+  font-family:var(--ff-mono);font-size:10px;
+  color:var(--teal);background:rgba(0,200,180,.1);
+  padding:2px 8px;border-radius:3px;
+}
+.pc-std{
+  font-family:var(--ff-mono);font-size:10px;
+  color:var(--muted);margin-bottom:14px;
+}
+.pc-std span{color:var(--lime);}
+.pc-input{
+  width:100%;background:rgba(0,0,0,.4);
+  border:1px solid rgba(0,200,180,.2);
+  border-radius:8px;padding:11px 14px;
+  color:var(--text);font-family:var(--ff-mono);font-size:14px;
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.pc-input:focus{
+  border-color:var(--teal);
+  box-shadow:0 0 0 3px rgba(0,200,180,.12);
+}
+.pc-input::placeholder{color:var(--muted);}
+.pc-desc{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;}
+
+/* ─── ANALYZE BTN ────────────────────────────────────────────── */
+.analyze-wrap{text-align:center;margin-bottom:16px;}
+.btn-analyze{
+  position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#00c8b4,#009f8f);
+  color:#000;font-family:var(--ff-head);font-size:22px;
+  letter-spacing:3px;padding:18px 64px;
+  border:none;border-radius:8px;cursor:none;
+  transition:transform .2s,box-shadow .3s;
+}
+.btn-analyze::after{
+  content:'';position:absolute;top:-50%;left:-60%;
+  width:40%;height:200%;
+  background:rgba(255,255,255,.25);
+  transform:skewX(-20deg);
+  transition:left .5s;
+}
+.btn-analyze:hover{
+  transform:translateY(-3px);
+  box-shadow:0 16px 60px rgba(0,200,180,.45);
+}
+.btn-analyze:hover::after{left:130%;}
+
+/* ─── RESULTS ────────────────────────────────────────────────── */
+#results{display:none;}
+#results.show{display:block;animation:slideup .6s ease;}
+@keyframes slideup{from{opacity:0;transform:translateY(40px);}to{opacity:1;transform:none;}}
+
+/* verdict banner */
+.verdict{
+  border-radius:16px;padding:36px 40px;
+  display:flex;align-items:center;gap:32px;flex-wrap:wrap;
+  margin-bottom:32px;position:relative;overflow:hidden;
+}
+.verdict.safe{
+  background:linear-gradient(135deg,rgba(6,214,160,.1),rgba(6,214,160,.03));
+  border:1px solid rgba(6,214,160,.3);
+}
+.verdict.warn{
+  background:linear-gradient(135deg,rgba(255,209,102,.1),rgba(255,209,102,.03));
+  border:1px solid rgba(255,209,102,.3);
+}
+.verdict.unsafe{
+  background:linear-gradient(135deg,rgba(255,77,109,.1),rgba(255,77,109,.03));
+  border:1px solid rgba(255,77,109,.3);
+}
+.verdict-glow{
+  position:absolute;top:-40px;right:-40px;
+  width:200px;height:200px;border-radius:50%;
+  filter:blur(60px);opacity:.3;
+}
+.verdict.safe .verdict-glow{background:var(--safe);}
+.verdict.warn .verdict-glow{background:var(--warn);}
+.verdict.unsafe .verdict-glow{background:var(--danger);}
+.verdict-icon{font-size:56px;flex-shrink:0;}
+.verdict-label{
+  font-family:var(--ff-mono);font-size:10px;
+  letter-spacing:.2em;color:var(--muted);margin-bottom:4px;text-transform:uppercase;
+}
+.verdict-title{
+  font-family:var(--ff-head);font-size:48px;letter-spacing:2px;
+}
+.verdict.safe .verdict-title{color:var(--safe);}
+.verdict.warn .verdict-title{color:var(--warn);}
+.verdict.unsafe .verdict-title{color:var(--danger);}
+.verdict-desc{font-size:14px;color:var(--muted);margin-top:6px;max-width:420px;}
+.verdict-score{
+  margin-left:auto;
+  background:rgba(0,0,0,.3);
+  border-radius:12px;padding:20px 28px;text-align:center;
+  flex-shrink:0;
+}
+.score-big{
+  font-family:var(--ff-head);font-size:64px;line-height:1;
+}
+.verdict.safe .score-big{color:var(--safe);}
+.verdict.warn .score-big{color:var(--warn);}
+.verdict.unsafe .score-big{color:var(--danger);}
+.score-sub{font-family:var(--ff-mono);font-size:10px;color:var(--muted);letter-spacing:.15em;}
+
+/* cards grid */
+.param-results{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:14px;margin-bottom:36px;
+}
+.res-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;padding:20px;
+  backdrop-filter:blur(10px);
+  transition:transform .2s;
+}
+.res-card:hover{transform:translateY(-2px);}
+.res-card.safe{border-color:rgba(6,214,160,.25);}
+.res-card.warn{border-color:rgba(255,209,102,.25);}
+.res-card.unsafe{border-color:rgba(255,77,109,.3);}
+.res-card.na{border-color:rgba(74,122,120,.2);}
+.rc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.rc-name{font-size:13px;font-weight:600;}
+.rc-pill{
+  font-family:var(--ff-mono);font-size:10px;
+  padding:3px 10px;border-radius:20px;font-weight:600;letter-spacing:.05em;
+}
+.pill-safe{background:rgba(6,214,160,.15);color:var(--safe);border:1px solid rgba(6,214,160,.3);}
+.pill-warn{background:rgba(255,209,102,.15);color:var(--warn);border:1px solid rgba(255,209,102,.3);}
+.pill-unsafe{background:rgba(255,77,109,.15);color:var(--danger);border:1px solid rgba(255,77,109,.3);}
+.pill-na{background:rgba(74,122,120,.1);color:var(--muted);border:1px solid var(--border);}
+
+.rc-value{
+  font-family:var(--ff-head);font-size:32px;letter-spacing:1px;
+  margin-bottom:2px;
+}
+.rc-card.safe .rc-value,.res-card.safe .rc-value{color:var(--safe);}
+.res-card.warn .rc-value{color:var(--warn);}
+.res-card.unsafe .rc-value{color:var(--danger);}
+.res-card.na .rc-value{color:var(--muted);}
+.rc-unit{font-family:var(--ff-mono);font-size:11px;color:var(--muted);}
+.rc-std{font-family:var(--ff-mono);font-size:10px;color:var(--muted);margin-bottom:12px;}
+
+/* progress bar */
+.bar-track{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden;margin-bottom:10px;}
+.bar-fill{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+.fill-safe{background:linear-gradient(90deg,#04a87f,var(--safe));}
+.fill-warn{background:linear-gradient(90deg,#cc9900,var(--warn));}
+.fill-unsafe{background:linear-gradient(90deg,#cc2040,var(--danger));}
+.fill-na{background:var(--muted);}
+
+.rc-note{font-size:11px;color:var(--muted);line-height:1.6;}
+
+/* recommendations */
+.rec-section{margin-bottom:36px;}
+.rec-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:14px;
+}
+.rec-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;padding:20px;
+  display:flex;gap:16px;
+  backdrop-filter:blur(10px);
+  transition:border-color .2s;
+}
+.rec-card:hover{border-color:rgba(0,200,180,.3);}
+.rec-emoji{font-size:28px;flex-shrink:0;line-height:1;}
+.rec-title{font-size:13px;font-weight:600;color:var(--teal);margin-bottom:6px;}
+.rec-body{font-size:12px;color:var(--muted);line-height:1.7;}
+
+/* disclaimer */
+.disclaimer{
+  background:rgba(0,200,180,.04);
+  border:1px solid var(--border);
+  border-radius:10px;padding:18px 24px;
+  font-family:var(--ff-mono);font-size:11px;
+  color:var(--muted);line-height:1.8;
+}
+.disclaimer strong{color:var(--teal);}
+.btn-reset-wrap{margin-top:24px;text-align:center;}
+.btn-reset{
+  background:transparent;border:1px solid var(--border);
+  color:var(--muted);font-family:var(--ff-body);font-size:13px;
+  padding:10px 28px;border-radius:6px;cursor:none;
+  transition:border-color .2s,color .2s;
+}
+.btn-reset:hover{border-color:var(--teal);color:var(--teal);}
+
+/* ─── FOOTER ─────────────────────────────────────────────────── */
+footer{
+  border-top:1px solid var(--border);
+  padding:32px 60px;
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:16px;
+}
+.footer-logo{font-family:var(--ff-head);font-size:22px;letter-spacing:2px;color:var(--teal);}
+.footer-logo span{color:var(--lime);}
+.footer-note{font-family:var(--ff-mono);font-size:10px;color:var(--muted);letter-spacing:.1em;}
+
+/* ─── RESPONSIVE ─────────────────────────────────────────────── */
+@media(max-width:900px){
+  nav{padding:16px 24px;}
+  .nav-links{display:none;}
+  .hero{padding:100px 24px 60px;flex-direction:column;}
+  .hero-visual{display:none;}
+  section{padding:60px 24px;}
+  .standards-strip{padding:16px 24px;}
+  .verdict{padding:24px;}
+  .verdict-score{margin:0;}
+  footer{padding:24px;}
+}
+
+/* ─── SECTION DIVIDER ────────────────────────────────────────── */
+.divider{
+  height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);
+  margin:0 60px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- cursor -->
+
+
+<div class="wrapper">
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Aqua<span>Guard</span></div>
+  <ul class="nav-links">
+    <li><a href="#test">Test Water</a></li>
+    <li><a href="#standards">Standards</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+  <div class="nav-pill">● LIVE ANALYZER</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="hero-inner">
+    <div class="hero-tag">WHO & BIS IS 10500:2012 Standards</div>
+    <h1 class="hero-title">
+      KNOW YOUR<br>
+      <span class="teal">WATER</span><br>
+      <span class="lime">QUALITY</span>
+    </h1>
+    <p class="hero-sub">
+      Enter your water test values and instantly discover if your water meets
+      WHO & BIS safety standards. Get clear Safe / Unsafe classifications with
+      expert recommendations.
+    </p>
+    <div class="hero-btns">
+      <a href="#test" class="btn-primary">⚗ Start Analysis</a>
+      <a href="#standards" class="btn-outline">View Standards</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <span class="stat-num" data-target="8">0</span>
+        <span class="stat-label">Parameters Tested</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-num" data-target="2">0</span>
+        <span class="stat-label">Global Standards</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-num" data-target="100">0</span>
+        <span class="stat-label">% Free to Use</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- rotating ring visual -->
+  <div class="hero-visual">
+    <div class="ring ring-1"><div class="ring-dot"></div></div>
+    <div class="ring ring-2"></div>
+    <div class="ring ring-3"></div>
+    <div class="ring-center">💧</div>
+  </div>
+</section>
+
+<!-- STANDARDS STRIP -->
+<div class="standards-strip" id="standards">
+  <div class="std-item"><span class="std-badge">WHO</span><span class="std-text">Guidelines for Drinking-water Quality, 4th Edition</span></div>
+  <div class="std-item"><span class="std-badge">BIS</span><span class="std-text">IS 10500:2012 — Indian Standard Drinking Water</span></div>
+  <div class="std-item"><span class="std-badge">NABL</span><span class="std-text">Accredited Lab Reference Ranges</span></div>
+  <div class="std-item"><span class="std-badge">EPA</span><span class="std-text">US Environmental Protection Agency Limits</span></div>
+</div>
+
+<div class="divider"></div>
+
+<!-- INPUT SECTION -->
+<section class="input-section" id="test">
+  <div class="sec-head">
+    <span class="sec-tag">Step 01</span>
+    <div class="sec-line"></div>
+  </div>
+  <div class="sec-title">Enter <span>Test Values</span></div>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:36px;max-width:500px;">
+    Fill in the parameters you have. Leave fields blank to skip — we'll only
+    analyse what you provide.
+  </p>
+
+  <div class="param-grid" id="paramGrid"></div>
+
+  <div class="analyze-wrap">
+    <button class="btn-analyze" onclick="runAnalysis()">ANALYZE WATER QUALITY</button>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section id="results">
+  <div class="sec-head">
+    <span class="sec-tag">Step 02</span>
+    <div class="sec-line"></div>
+  </div>
+  <div class="sec-title">Analysis <span>Results</span></div>
+
+  <!-- verdict banner -->
+  <div class="verdict" id="verdictBanner">
+    <div class="verdict-glow"></div>
+    <div class="verdict-icon" id="vIcon"></div>
+    <div>
+      <div class="verdict-label">Overall Assessment</div>
+      <div class="verdict-title" id="vTitle"></div>
+      <div class="verdict-desc" id="vDesc"></div>
+    </div>
+    <div class="verdict-score">
+      <div class="score-big" id="vScore"></div>
+      <div class="score-sub">SAFETY SCORE</div>
+    </div>
+  </div>
+
+  <!-- per-parameter cards -->
+  <div class="param-results" id="paramResults"></div>
+
+  <!-- recommendations -->
+  <div class="sec-head" style="margin-top:16px;">
+    <span class="sec-tag">Recommendations</span>
+    <div class="sec-line"></div>
+  </div>
+  <div class="rec-grid" id="recGrid"></div>
+
+  <!-- disclaimer -->
+  <div class="disclaimer" style="margin-top:32px;">
+    <strong>⚠ Educational Tool Only</strong> — This analyzer is for awareness purposes.
+    Standards: <strong>WHO</strong> Guidelines for Drinking-water Quality (4th Ed.) ·
+    <strong>BIS IS 10500:2012</strong>. For certified results, contact an NABL-accredited laboratory.
+    Do not make health decisions solely based on this tool.
+  </div>
+
+  <div class="btn-reset-wrap">
+    <button class="btn-reset" onclick="resetAll()">↺ &nbsp; Test Another Sample</button>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FOOTER -->
+<footer id="about">
+  <div>
+    <div class="footer-logo">Aqua<span>Guard</span></div>
+    <div class="footer-note" style="margin-top:6px;">Water Quality Intelligence Platform</div>
+  </div>
+  <div class="footer-note">WHO · BIS IS 10500:2012 · Educational Use · © 2025</div>
+</footer>
+
+</div><!-- /.wrapper -->
+
+<script>
+/* ── Canvas BG ─────────────────────────────────────────────────── */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.r = Math.random() * 1.5 + 0.3;
+    this.vx = (Math.random() - 0.5) * 0.2;
+    this.vy = -Math.random() * 0.3 - 0.1;
+    this.alpha = Math.random() * 0.4 + 0.05;
+    this.color = Math.random() > 0.5 ? '0,200,180' : '184,255,87';
+  }
+  update() {
+    this.x += this.vx; this.y += this.vy;
+    if (this.y < -10) this.reset();
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${this.color},${this.alpha})`;
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < 120; i++) particles.push(new Particle());
+
+function drawBG() {
+  ctx.clearRect(0, 0, W, H);
+  // subtle gradient
+  const g = ctx.createRadialGradient(W*.3, H*.2, 0, W*.3, H*.2, W*.6);
+  g.addColorStop(0, 'rgba(0,180,160,0.04)');
+  g.addColorStop(1, 'transparent');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const g2 = ctx.createRadialGradient(W*.8, H*.7, 0, W*.8, H*.7, W*.5);
+  g2.addColorStop(0, 'rgba(184,255,87,0.03)');
+  g2.addColorStop(1, 'transparent');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(drawBG);
+}
+drawBG();
+
+/* ── Counter Animation ─────────────────────────────────────────── */
+document.querySelectorAll('[data-target]').forEach(el => {
+  const target = +el.dataset.target;
+  let start = 0;
+  const step = () => {
+    start = Math.min(start + Math.ceil(target / 40), target);
+    el.textContent = start;
+    if (start < target) requestAnimationFrame(step);
+  };
+  setTimeout(step, 600);
+});
+
+/* ── Parameters Data ───────────────────────────────────────────── */
+const PARAMS = [
+  {
+    id:'ph', name:'pH Level', unit:'pH', placeholder:'e.g. 7.2',
+    std:'6.5 – 8.5', barMax:14,
+    desc:'Measures acidity or alkalinity of water.',
+    interpret(v){
+      if(v<6.5) return {status:'unsafe',note:'Acidic — corrodes pipes, leaches metals.'};
+      if(v>8.5) return {status:'unsafe',note:'Alkaline — scaling, bitter taste, GI issues.'};
+      if(v<7.0) return {status:'warn',note:'Slightly acidic — monitor regularly.'};
+      return {status:'safe',note:'Optimal pH range for drinking water.'};
+    }
+  },
+  {
+    id:'tds', name:'TDS', unit:'mg/L', placeholder:'e.g. 300',
+    std:'≤ 500 mg/L (BIS)', barMax:1200,
+    desc:'Total Dissolved Solids — mineral load.',
+    interpret(v){
+      if(v<=150) return {status:'safe',note:'Very pure — excellent water quality.'};
+      if(v<=500) return {status:'safe',note:'Within BIS standard — acceptable minerals.'};
+      if(v<=600) return {status:'warn',note:'Above BIS limit, within WHO — consider RO.'};
+      return {status:'unsafe',note:'High dissolved solids — RO filtration needed.'};
+    }
+  },
+  {
+    id:'turbidity', name:'Turbidity', unit:'NTU', placeholder:'e.g. 1.5',
+    std:'≤ 1 NTU (BIS)', barMax:10,
+    desc:'Cloudiness / suspended particles in water.',
+    interpret(v){
+      if(v<=1) return {status:'safe',note:'Crystal clear — no visible particles.'};
+      if(v<=4) return {status:'warn',note:'Above BIS limit — possible contamination.'};
+      return {status:'unsafe',note:'Very cloudy — pathogens likely present.'};
+    }
+  },
+  {
+    id:'hardness', name:'Total Hardness', unit:'mg/L', placeholder:'e.g. 200',
+    std:'≤ 300 mg/L (BIS)', barMax:800,
+    desc:'Calcium & Magnesium concentration.',
+    interpret(v){
+      if(v<=75) return {status:'safe',note:'Soft water — low mineral content.'};
+      if(v<=300) return {status:'safe',note:'Acceptable hardness per BIS.'};
+      if(v<=500) return {status:'warn',note:'Hard water — above BIS, scale likely.'};
+      return {status:'unsafe',note:'Very hard — pipe scaling, kidney risk.'};
+    }
+  },
+  {
+    id:'chlorine', name:'Residual Chlorine', unit:'mg/L', placeholder:'e.g. 0.3',
+    std:'0.2 – 1.0 mg/L (WHO)', barMax:4,
+    desc:'Disinfectant that kills pathogens.',
+    interpret(v){
+      if(v<0.1) return {status:'warn',note:'Too low — microbial risk, no protection.'};
+      if(v<=1.0) return {status:'safe',note:'Ideal disinfection level.'};
+      if(v<=2.0) return {status:'warn',note:'Elevated — taste & odour issues.'};
+      return {status:'unsafe',note:'Excess chlorine — harmful by-products (THMs).'};
+    }
+  },
+  {
+    id:'nitrate', name:'Nitrate', unit:'mg/L', placeholder:'e.g. 20',
+    std:'≤ 45 mg/L (BIS)', barMax:100,
+    desc:'Agricultural runoff indicator.',
+    interpret(v){
+      if(v<=10) return {status:'safe',note:'Very low — no contamination detected.'};
+      if(v<=45) return {status:'safe',note:'Within BIS safe limit.'};
+      if(v<=50) return {status:'warn',note:'Above BIS — risk to infants < 6 months.'};
+      return {status:'unsafe',note:'Dangerous — Blue Baby Syndrome risk. Do not use.'};
+    }
+  },
+  {
+    id:'fluoride', name:'Fluoride', unit:'mg/L', placeholder:'e.g. 0.8',
+    std:'0.6 – 1.5 mg/L (BIS)', barMax:4,
+    desc:'Dental health mineral — double-edged.',
+    interpret(v){
+      if(v<0.5) return {status:'warn',note:'Deficient — dental cavity risk.'};
+      if(v<=1.5) return {status:'safe',note:'Optimal for dental health.'};
+      if(v<=2.0) return {status:'warn',note:'Elevated — dental fluorosis risk.'};
+      return {status:'unsafe',note:'Excess — skeletal fluorosis. Defluoridation needed.'};
+    }
+  },
+  {
+    id:'iron', name:'Iron', unit:'mg/L', placeholder:'e.g. 0.2',
+    std:'≤ 0.3 mg/L (BIS/WHO)', barMax:2,
+    desc:'Metal from pipes or groundwater.',
+    interpret(v){
+      if(v<=0.1) return {status:'safe',note:'Negligible iron — no concern.'};
+      if(v<=0.3) return {status:'safe',note:'Within acceptable limit.'};
+      if(v<=1.0) return {status:'warn',note:'Elevated — staining, metallic taste.'};
+      return {status:'unsafe',note:'High iron — corroded pipes, health risk.'};
+    }
+  },
+];
+
+const RECS = {
+  ph:{
+    unsafe:{e:'⚗️',t:'pH Correction Required',b:'Acidic water: dose lime or soda ash; install a neutralising filter. Alkaline: acid dosing or CO₂ injection. Always retest after treatment.'},
+    warn:{e:'🔬',t:'Monitor pH Regularly',b:'pH is borderline. Re-test weekly. Consider a neutralising calcite filter. Avoid using for cooking if persistently off.'},
+    safe:{e:'✅',t:'pH is Optimal',b:'No action required. Test quarterly to ensure stability. Maintain any existing treatment system.'},
+  },
+  tds:{
+    unsafe:{e:'🚰',t:'RO System Recommended',b:'High TDS means elevated salts or metals. Install a Reverse Osmosis (RO) purifier. Flush supply pipes regularly and replace filter membranes annually.'},
+    warn:{e:'🔍',t:'Borderline TDS',b:'Slightly above BIS limit. A quality water purifier or RO unit is advisable. Identify contamination source — check borewell depth or pipes.'},
+    safe:{e:'✅',t:'TDS is Acceptable',b:'Good mineral balance. Maintain any filter system and replace cartridges as per schedule.'},
+  },
+  turbidity:{
+    unsafe:{e:'🌊',t:'Treatment Urgent',b:'Cloudy water harbours bacteria and viruses. Use sand or ceramic filtration + chlorination before any use. Do not consume untreated.'},
+    warn:{e:'⚠️',t:'Filtration Needed',b:'Turbidity exceeds BIS. Install a sediment pre-filter or slow sand filter. Check source for disturbance (heavy rain, nearby construction).'},
+    safe:{e:'✅',t:'Water is Clear',b:'Good optical quality. Clean filter housings every 3 months. Check during monsoon season.'},
+  },
+  hardness:{
+    unsafe:{e:'💧',t:'Softener Required',b:'Very hard water causes severe scaling in pipes and appliances. Use ion-exchange softener or RO system. Descale geysers and taps immediately.'},
+    warn:{e:'🔧',t:'Hard Water Alert',b:'Hardness above BIS. Use a water softener or anti-scale device on geysers. Descale appliances every 6 months.'},
+    safe:{e:'✅',t:'Hardness is Fine',b:'Mineral levels are healthy. Descale appliances annually as routine maintenance.'},
+  },
+  chlorine:{
+    unsafe:{e:'☢️',t:'Excess Chlorine',b:'Very high chlorine forms Trihalomethanes (THMs) — carcinogenic. Use activated carbon block filter. Alternatively, store in open vessel for 1 hour before use.'},
+    warn:{e:'💊',t:'Chlorine Imbalance',b:'Low: risk of microbial contamination — boost dosing. High: taste/odour issues — use carbon filter or let water aerate.'},
+    safe:{e:'✅',t:'Chlorine Balanced',b:'Effective disinfection residual. Maintain consistent dosing in supply. Test monthly if self-treating.'},
+  },
+  nitrate:{
+    unsafe:{e:'🚫',t:'CRITICAL — Do Not Use',b:'Nitrate > 50 mg/L is dangerous — especially for infants (Blue Baby Syndrome). Seek an alternate safe water source immediately. Report to local authority.'},
+    warn:{e:'⚠️',t:'Nitrate Elevated',b:'Above BIS limit. Do not use for infant formula. Check for agricultural runoff in vicinity. Install denitrification filter or use bottled water for infants.'},
+    safe:{e:'✅',t:'Nitrate is Safe',b:'Acceptable levels. If near farmland, re-test post-monsoon. Avoid shallow borewells in agricultural areas.'},
+  },
+  fluoride:{
+    unsafe:{e:'🦷',t:'Defluoridation Needed',b:'Excess fluoride causes dental and skeletal fluorosis. Use Nalgonda technique, activated alumina, or bone char filter. Contact state health authority.'},
+    warn:{e:'⚗️',t:'Fluoride Off Range',b:'Low: consider fluoride supplements (consult dentist). High: use an activated alumina or reverse osmosis filter for defluoridation.'},
+    safe:{e:'✅',t:'Fluoride Optimal',b:'Protects teeth without health risk. Test annually — fluoride can vary with seasonal groundwater changes.'},
+  },
+  iron:{
+    unsafe:{e:'🔴',t:'Iron Removal Required',b:'High iron stains laundry, corrodes pipes, and tastes metallic. Use aeration + sedimentation tank or greensand filter. Replace plumbing if galvanised.'},
+    warn:{e:'🟡',t:'Iron Slightly High',b:'Iron above limit. Install a sediment or iron-removal filter. Check and replace any old galvanised pipes in the supply.'},
+    safe:{e:'✅',t:'Iron Within Limits',b:'No action needed. Inspect pipes for rust annually and check if staining appears on fixtures.'},
+  },
+};
+
+/* ── Render inputs ─────────────────────────────────────────────── */
+function renderInputs(){
+  document.getElementById('paramGrid').innerHTML = PARAMS.map(p => `
+    <div class="param-card">
+      <div class="pc-top">
+        <span class="pc-name">${p.name}</span>
+        <span class="pc-unit">${p.unit}</span>
+      </div>
+      <div class="pc-std">Standard: <span>${p.std}</span></div>
+      <input class="pc-input" id="inp_${p.id}" type="number" step="any"
+        min="0" placeholder="${p.placeholder}">
+      <div class="pc-desc">${p.desc}</div>
+    </div>
+  `).join('');
+}
+
+/* ── Run Analysis ──────────────────────────────────────────────── */
+function runAnalysis(){
+  const rows = [];
+  let safe=0, warn=0, unsafe=0;
+
+  PARAMS.forEach(p => {
+    const raw = document.getElementById('inp_'+p.id).value.trim();
+    if(!raw){ rows.push({p,val:null,result:{status:'na',note:'Not provided'}}); return; }
+    const val = parseFloat(raw);
+    const result = p.interpret(val);
+    rows.push({p,val,result});
+    if(result.status==='safe') safe++;
+    else if(result.status==='warn') warn++;
+    else unsafe++;
+  });
+
+  const tested = safe+warn+unsafe;
+  if(!tested){ alert('Please enter at least one value.'); return; }
+
+  const score = Math.round(safe/tested*100);
+
+  // verdict
+  let vs, vi, vt, vd;
+  if(unsafe>0){
+    vs='unsafe'; vi='☠️'; vt='UNSAFE';
+    vd=`${unsafe} parameter(s) exceed safe limits. Do not consume without treatment.`;
+  } else if(warn>0){
+    vs='warn'; vi='⚠️'; vt='USE WITH CAUTION';
+    vd=`${warn} parameter(s) are borderline. Monitoring and treatment advised.`;
+  } else {
+    vs='safe'; vi='✅'; vt='SAFE TO DRINK';
+    vd='All tested parameters are within WHO & BIS acceptable limits.';
+  }
+
+  const banner = document.getElementById('verdictBanner');
+  banner.className = 'verdict '+vs;
+  document.getElementById('vIcon').textContent = vi;
+  document.getElementById('vTitle').textContent = vt;
+  document.getElementById('vDesc').textContent = vd;
+  document.getElementById('vScore').textContent = score+'%';
+
+  // param cards
+  document.getElementById('paramResults').innerHTML = rows.map(({p,val,result}) => {
+    const s = result.status;
+    const pct = val!==null ? Math.min(val/p.barMax*100,100) : 0;
+    const fillCls = s==='safe'?'fill-safe':s==='warn'?'fill-warn':s==='unsafe'?'fill-unsafe':'fill-na';
+    const pillCls = s==='safe'?'pill-safe':s==='warn'?'pill-warn':s==='unsafe'?'pill-unsafe':'pill-na';
+    const pillLabel = s==='safe'?'● SAFE':s==='warn'?'▲ CAUTION':s==='unsafe'?'✕ UNSAFE':'— N/A';
+    return `
+      <div class="res-card ${s}">
+        <div class="rc-top">
+          <span class="rc-name">${p.name}</span>
+          <span class="rc-pill ${pillCls}">${pillLabel}</span>
+        </div>
+        <div class="rc-value">${val!==null?val:'—'}</div>
+        <div class="rc-unit">${val!==null?p.unit:''} &nbsp; <span style="color:var(--muted);font-size:10px;">Std: ${p.std}</span></div>
+        <div class="bar-track" style="margin-top:12px;margin-bottom:8px;">
+          <div class="bar-fill ${fillCls}" style="width:${pct}%"></div>
+        </div>
+        <div class="rc-note">${result.note}</div>
+      </div>
+    `;
+  }).join('');
+
+  // recs
+  const seen = new Set();
+  const recHTML = rows.filter(r=>r.result.status!=='na').map(({p,result})=>{
+    const s = result.status==='unsafe'?'unsafe':result.status==='warn'?'warn':'safe';
+    const rec = RECS[p.id][s];
+    if(seen.has(rec.t)) return '';
+    seen.add(rec.t);
+    return `
+      <div class="rec-card">
+        <div class="rec-emoji">${rec.e}</div>
+        <div>
+          <div class="rec-title">${rec.t}</div>
+          <div class="rec-body">${rec.b}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('recGrid').innerHTML = recHTML;
+
+  const res = document.getElementById('results');
+  res.style.display = 'block';
+  res.classList.add('show');
+  res.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function resetAll(){
+  PARAMS.forEach(p => document.getElementById('inp_'+p.id).value = '');
+  const res = document.getElementById('results');
+  res.style.display='none';
+  res.classList.remove('show');
+  document.getElementById('test').scrollIntoView({behavior:'smooth'});
+}
+
+renderInputs();
+</script>
+</body>
+</html>
